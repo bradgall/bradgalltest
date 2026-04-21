@@ -1,0 +1,233 @@
+// =============================================================================
+// DAX Measures for Tiller Financial Power BI Report
+//
+// How to use:
+//   In Power BI Desktop, create a new table called "Measures" (Enter Data),
+//   then add each measure below using Home → New Measure.
+//   Alternatively, paste into Tabular Editor or DAX Studio.
+// =============================================================================
+
+
+// ── Income & Spending ─────────────────────────────────────────────────────────
+
+Total Income =
+CALCULATE(
+    SUMX(Transactions, Transactions[Amount]),
+    Transactions[Amount] > 0
+)
+
+Total Spending =
+CALCULATE(
+    SUMX(Transactions, ABS(Transactions[Amount])),
+    Transactions[Amount] < 0
+)
+
+Net Cash Flow =
+[Total Income] - [Total Spending]
+
+Avg Monthly Income =
+AVERAGEX(
+    VALUES(Transactions[Year-Month]),
+    [Total Income]
+)
+
+Avg Monthly Spending =
+AVERAGEX(
+    VALUES(Transactions[Year-Month]),
+    [Total Spending]
+)
+
+Savings Rate % =
+DIVIDE([Net Cash Flow], [Total Income], 0)
+
+Savings Rate Formatted =
+FORMAT([Savings Rate %], "0.0%")
+
+
+// ── Budget vs Actual ──────────────────────────────────────────────────────────
+
+Total Budget =
+SUMX(
+    FILTER(
+        Categories,
+        Categories[Type] = "expense"
+    ),
+    Categories[Monthly Budget]
+)
+
+Budget Variance =
+[Total Budget] - [Total Spending]
+
+Budget Variance % =
+DIVIDE([Budget Variance], [Total Budget], 0)
+
+Over Budget =
+IF([Budget Variance] < 0, "Over Budget", "Under Budget")
+
+
+// ── Spending by Category ──────────────────────────────────────────────────────
+
+Spending This Month =
+CALCULATE(
+    [Total Spending],
+    DATESMTD(Transactions[Date])
+)
+
+Spending Last Month =
+CALCULATE(
+    [Total Spending],
+    PREVIOUSMONTH(Transactions[Date])
+)
+
+Spending MoM Change =
+[Spending This Month] - [Spending Last Month]
+
+Spending MoM Change % =
+DIVIDE([Spending MoM Change], [Spending Last Month], 0)
+
+Spending YTD =
+CALCULATE(
+    [Total Spending],
+    DATESYTD(Transactions[Date])
+)
+
+Spending Same Period Last Year =
+CALCULATE(
+    [Total Spending],
+    DATEADD(Transactions[Date], -1, YEAR)
+)
+
+Spending YoY Change % =
+DIVIDE(
+    [Total Spending] - [Spending Same Period Last Year],
+    [Spending Same Period Last Year],
+    0
+)
+
+
+// ── Net Worth ─────────────────────────────────────────────────────────────────
+
+Net Worth =
+CALCULATE(
+    SUM(BalanceHistory[Balance]),
+    BalanceHistory[Account] <> "Credit Card"
+)
+- CALCULATE(
+    SUM(BalanceHistory[Balance]),
+    BalanceHistory[Account] = "Credit Card"
+)
+
+Latest Net Worth =
+CALCULATE(
+    [Net Worth],
+    LASTDATE(BalanceHistory[Date])
+)
+
+Net Worth Last Month =
+CALCULATE(
+    [Net Worth],
+    PREVIOUSMONTH(BalanceHistory[Date])
+)
+
+Net Worth MoM Change =
+[Latest Net Worth] - [Net Worth Last Month]
+
+Net Worth MoM Change % =
+DIVIDE([Net Worth MoM Change], [Net Worth Last Month], 0)
+
+Net Worth YTD Change =
+CALCULATE(
+    [Net Worth],
+    LASTDATE(BalanceHistory[Date])
+)
+- CALCULATE(
+    [Net Worth],
+    STARTOFYEAR(BalanceHistory[Date])
+)
+
+
+// ── Account Balances ──────────────────────────────────────────────────────────
+
+Total Assets =
+CALCULATE(
+    SUMX(
+        FILTER(BalanceHistory, BalanceHistory[Balance] > 0),
+        BalanceHistory[Balance]
+    ),
+    LASTDATE(BalanceHistory[Date])
+)
+
+Total Liabilities =
+CALCULATE(
+    SUMX(
+        FILTER(BalanceHistory, BalanceHistory[Balance] < 0),
+        ABS(BalanceHistory[Balance])
+    ),
+    LASTDATE(BalanceHistory[Date])
+)
+
+Latest Balance =
+CALCULATE(
+    SUM(BalanceHistory[Balance]),
+    LASTDATE(BalanceHistory[Date])
+)
+
+
+// ── Transaction Count ─────────────────────────────────────────────────────────
+
+Transaction Count =
+COUNTROWS(Transactions)
+
+Avg Transaction Amount =
+DIVIDE([Total Spending], [Transaction Count], 0)
+
+Largest Expense =
+MINX(
+    FILTER(Transactions, Transactions[Amount] < 0),
+    Transactions[Amount]
+)
+
+Largest Expense Category =
+CALCULATE(
+    FIRSTNONBLANK(Transactions[Category], 1),
+    FILTER(
+        Transactions,
+        Transactions[Amount] = [Largest Expense]
+    )
+)
+
+
+// ── Running Totals ────────────────────────────────────────────────────────────
+
+Running Spending Total =
+CALCULATE(
+    [Total Spending],
+    FILTER(
+        ALL(Transactions[Date]),
+        Transactions[Date] <= MAX(Transactions[Date])
+    )
+)
+
+Running Income Total =
+CALCULATE(
+    [Total Income],
+    FILTER(
+        ALL(Transactions[Date]),
+        Transactions[Date] <= MAX(Transactions[Date])
+    )
+)
+
+
+// ── Formatted Display ─────────────────────────────────────────────────────────
+
+Total Spending Display =
+FORMAT([Total Spending], "$#,##0")
+
+Total Income Display =
+FORMAT([Total Income], "$#,##0")
+
+Net Cash Flow Display =
+FORMAT([Net Cash Flow], "$#,##0;($#,##0);$0")
+
+Latest Net Worth Display =
+FORMAT([Latest Net Worth], "$#,##0")
